@@ -327,8 +327,8 @@ h1 {
   font-weight: 600;
   font-size: 16px;
 }
-.home-panels { margin: 28px auto 0; max-width: 760px; display: grid; gap: 16px; text-align: left; }
-.home-panel { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 16px; }
+.home-panels { margin: 28px auto 0; max-width: 760px; display: grid; gap: 16px; text-align: left; min-width: 0; }
+.home-panel { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 16px; min-width: 0; }
 .home-panel h2 {
   margin: 0;
   font-family: var(--font-body), "Source Sans 3", sans-serif;
