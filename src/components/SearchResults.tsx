@@ -5,8 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { LibraryHit, ResultOrder } from "../lib/books";
 import { bookHref, type RelatedBook } from "../lib/details";
-import { enrichBooks } from "../lib/google-books";
-import { findBooks } from "../lib/search";
+import { findBooks, prepareSearchHits } from "../lib/search";
 import { loadAuthorRecommendations } from "../lib/suggestions";
 import { HomeDesk } from "./HomeDesk";
 import { Cover, HitSection } from "./library";
@@ -41,7 +40,7 @@ export function SearchResults() {
       setHits(result.hits);
       setClose(result.close);
       if (result.hits.length === 0) setStatus("No books matched that search.");
-      void enrichBooks(result.hits).then((richer) => {
+      void prepareSearchHits(result.hits).then((richer) => {
         if (!cancel) setHits(richer);
       });
     }).catch((error: unknown) => {

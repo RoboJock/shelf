@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test src/lib/books.test.ts src/lib/search.test.ts src/lib/google-books.test.ts src/lib/backend.test.ts src/lib/details.test.ts src/lib/home.test.ts src/lib/public-shelves.test.ts"
+    "test": "tsx --test src/lib/books.test.ts src/lib/search.test.ts src/lib/google-books.test.ts src/lib/backend.test.ts src/lib/details.test.ts src/lib/editions.test.ts src/lib/home.test.ts src/lib/public-shelves.test.ts src/lib/random-book.test.ts",
+    "refresh-catalog": "tsx scripts/refresh-catalog.ts"
   },
   "dependencies": {
     "firebase": "^11.10.0",

@@ -184,3 +184,10 @@ test("account names and short passwords are rejected", async () => {
   await assert.rejects(() => backend.register("a@example.com", "short", "Al"), /8 characters/);
   await assert.rejects(() => backend.register("a@example.com", "password1", "A"), /display name/);
 });
+
+test("a browser-only account cannot send a password reset email", async () => {
+  memoryStorage();
+  const backend = createLocalBackend();
+  await assert.rejects(() => backend.resetPassword(""), /email/);
+  await assert.rejects(() => backend.resetPassword("ada@example.com"), /cannot send a reset email/);
+});

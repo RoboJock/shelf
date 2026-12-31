@@ -1,4 +1,7 @@
 import type { ShelfBook } from "./books";
+import catalog from "./catalog.json";
+
+export const catalogUpdated = catalog.updated;
 
 export interface PublicShelf {
   id: string;
@@ -20,10 +23,17 @@ function shelf(id: string, name: string, note: string, listings: Listing[]): Pub
     id,
     name,
     note,
-    books: listings.map((book, index) => ({
-      ...book,
-      savedAt: (listings.length - index) * 1000,
-    })),
+    books: listings.map((book, index) => {
+      const fresh = catalog.books[book.id as keyof typeof catalog.books];
+      return {
+        ...book,
+        title: fresh?.title ?? book.title,
+        author: fresh?.author ?? book.author,
+        year: fresh?.year ?? book.year,
+        coverId: fresh?.coverId ?? book.coverId,
+        savedAt: (listings.length - index) * 1000,
+      };
+    }),
   };
 }
 

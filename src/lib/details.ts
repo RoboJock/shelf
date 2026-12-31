@@ -17,6 +17,7 @@ export interface RelatedBook {
 
 export interface SeriesInfo {
   name: string;
+  key: string | null;
   position: string | null;
   summary: string | null;
   links: BookLink[];
@@ -33,6 +34,7 @@ export interface BookPageInfo {
   genre: string | null;
   suggestions: RelatedBook[];
   authorBooks: RelatedBook[];
+  editionCount: number;
 }
 
 export function bookHref(id: string, coverId?: number | null): string {
@@ -235,6 +237,31 @@ function editionRank(item: { isbn13: string | null; asin: string | null; print: 
 
 function plainTitle(value: string): string {
   return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
+}
+
+export async function loadSeriesBooks(seriesKey: string, signal?: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<RelatedBook[]> {
+  const seriesId = seriesKey.split("/").filter(Boolean).pop() ?? "";
+  if (!seriesId) return [];
+  const fields = "key,title,author_name,cover_i,first_publish_year,series_position";
+  const payload = await getJson(`https://openlibrary.org/search.json?${new URLSearchParams({ q: `series_key:${seriesId}`, limit: "20", fields })}`, fetchImpl, signal);
+  const docs = payload && typeof payload === "object" && Array.isArray((payload as { docs?: unknown[] }).docs)
+    ? (payload as { docs: unknown[] }).docs
+    : [];
+  const positions = new Map<string, string>();
+  for (const doc of docs) {
+    if (!doc || typeof doc !== "object") continue;
+    const record = doc as Record<string, unknown>;
+    const id = typeof record.key === "string" ? record.key : "";
+    const position = Array.isArray(record.series_position) && typeof record.series_position[0] === "string"
+      ? record.series_position[0]
+      : typeof record.series_position === "string" ? record.series_position : "";
+    if (id && position) positions.set(id, position);
+  }
+  return orderSeries(readRelated(payload, 20).map((item) => ({ ...item, position: positions.get(item.id) ?? item.position })));
+}
+
+export async function seriesWikipedia(name: string, signal?: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<string | null> {
+  return wiki(name, fetchImpl, signal);
 }
 
 export function wikipediaUrl(payload: unknown): string | null {
@@ -472,7 +499,15 @@ function bookShell(workKey: string, work: WorkRecord, coverId?: number | null): 
     genre: chooseGenre(work.subjectNames),
     suggestions: [],
     authorBooks: [],
+    editionCount: 0,
   };
+}
+
+function editionCountOf(payload: unknown): number {
+  if (!payload || typeof payload !== "object") return 0;
+  const record = payload as { size?: unknown; entries?: unknown[] };
+  if (typeof record.size === "number" && Number.isFinite(record.size) && record.size > 0) return Math.round(record.size);
+  return Array.isArray(record.entries) ? record.entries.length : 0;
 }
 
 export async function loadBookPage(workKey: string, signal?: AbortSignal, fetchImpl: typeof fetch = fetch, coverId?: number | null, reveal?: (page: BookPageInfo) => void): Promise<BookPageInfo | null> {
@@ -549,6 +584,7 @@ export async function loadBookPage(workKey: string, signal?: AbortSignal, fetchI
   const authorIds = new Set(authorBooks.map((item) => item.id));
   const series = seriesName ? {
     name: seriesName,
+    key: work.seriesKey,
     position: work.position,
     summary: readText(seriesRecord?.description),
     links: dedupe([
@@ -568,6 +604,7 @@ export async function loadBookPage(workKey: string, signal?: AbortSignal, fetchI
     genre,
     suggestions: readRelated(suggestionSearch).filter((item) => item.id !== workKey && !seriesIds.has(item.id) && !authorIds.has(item.id)).slice(0, 6),
     authorBooks,
+    editionCount: editionCountOf(editionsPayload),
   };
 }
 

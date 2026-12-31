@@ -6,6 +6,7 @@ import { coverUrl, type LibraryHit } from "../lib/books";
 import { findBooks } from "../lib/search";
 import { bookHref } from "../lib/details";
 import { rememberSearch } from "../lib/recent";
+import { randomBook } from "../lib/random-book";
 
 function CoverThumb({ book }: { book: LibraryHit }) {
   const src = coverUrl(book.coverId)?.replace("-L.jpg", "-S.jpg") ?? null;
@@ -21,6 +22,8 @@ export function SearchBox({ initial = "" }: { initial?: string }) {
   const [preview, setPreview] = useState<LibraryHit[]>([]);
   const [close, setClose] = useState(false);
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const lastRandom = useRef("");
 
   useEffect(() => {
     setQuery(initial);
@@ -102,6 +105,35 @@ export function SearchBox({ initial = "" }: { initial?: string }) {
           aria-controls="search-preview"
           autoComplete="off"
         />
+        <button
+          type="button"
+          className="search-die"
+          aria-label="Random book"
+          disabled={picking}
+          onClick={() => {
+            setPicking(true);
+            setOpen(false);
+            void randomBook(lastRandom.current).then((book) => {
+              lastRandom.current = book.id;
+              router.push(bookHref(book.id, book.coverId));
+            }).catch(() => {
+              setPicking(false);
+            }).finally(() => setPicking(false));
+          }}
+        >
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 3.5 28.5 10 16 16.5 3.5 10 Z" fillOpacity="0.16" />
+            <path d="M3.5 10 16 16.5 16 29 3.5 22.5 Z" fillOpacity="0.08" />
+            <path d="M28.5 10 16 16.5 16 29 28.5 22.5 Z" fillOpacity="0.28" />
+            <circle cx="16" cy="10" r="1.35" />
+            <circle cx="8.2" cy="15.2" r="1.15" />
+            <circle cx="11.4" cy="21.6" r="1.15" />
+            <circle cx="20.6" cy="13.4" r="1.15" />
+            <circle cx="22.2" cy="18.2" r="1.15" />
+            <circle cx="23.8" cy="23" r="1.15" />
+          </svg>
+          <span className="random-tip">Random book</span>
+        </button>
         {open ? (
           <ul className="suggest" id="search-preview" role="listbox">
             {close ? <li className="suggest-label">Close matches</li> : null}

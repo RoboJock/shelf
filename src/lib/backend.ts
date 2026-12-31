@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
@@ -60,6 +61,7 @@ export interface Backend {
   subscribe(listener: (user: AppUser | null) => void): () => void;
   register(email: string, password: string, name: string): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
+  resetPassword(email: string): Promise<void>;
   signOut(): Promise<void>;
   shelves(): Promise<BookShelf[]>;
   activeShelf(): Promise<BookShelf>;
@@ -98,6 +100,8 @@ function friendly(error: unknown): Error {
     "auth/invalid-email": "That email address does not look valid.",
     "auth/weak-password": "Use at least 8 characters.",
     "auth/too-many-requests": "Too many attempts. Wait a minute and try again.",
+    "auth/missing-email": "Enter the email for the account.",
+    "auth/user-not-found": "If that email has an account, a reset link is on the way.",
     "permission-denied": "You do not have access to that.",
   };
   if (code && text[code]) return new Error(text[code]);
@@ -347,6 +351,18 @@ export function createFirebaseBackend(): Backend {
         await remember(signed.user, name);
         await adoptGuestBooks(signed.user);
       } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async resetPassword(email) {
+      try {
+        const address = email.trim();
+        if (!address) throw new Error("Enter the email for the account.");
+        const { auth: current } = services();
+        await sendPasswordResetEmail(current, address);
+      } catch (error) {
+        const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
+        if (code === "auth/user-not-found") return;
         throw friendly(error);
       }
     },
@@ -990,6 +1006,10 @@ export function createLocalBackend(): Backend {
       claimGuestBooks(account.id);
       emit();
     },
+    async resetPassword(email) {
+      if (!email.trim()) throw new Error("Enter the email for the account.");
+      throw new Error("This copy of Armarium keeps accounts in this browser, so it cannot send a reset email.");
+    },
     async signOut() {
       const state = ensureGuest(readLocal());
       state.session = null;
@@ -1043,6 +1063,7 @@ function createResilientBackend(): Backend {
     },
     register: (...args) => active.register(...args),
     signIn: (...args) => active.signIn(...args),
+    resetPassword: (...args) => active.resetPassword(...args),
     signOut: () => active.signOut(),
     shelves: () => active.shelves(),
     activeShelf: () => active.activeShelf(),

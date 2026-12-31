@@ -53,6 +53,7 @@ export function LoginPage({ mode = "signin" }: { mode?: "signin" | "create" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [message, setMessage] = useState("");
+  const [resetting, setResetting] = useState(false);
   const creating = mode === "create";
 
   async function submit(event: React.FormEvent) {
@@ -76,10 +77,12 @@ export function LoginPage({ mode = "signin" }: { mode?: "signin" | "create" }) {
 
   return (
     <section className="account">
-      <h2>{user?.guest !== false ? (creating ? "Create account" : "Log in") : user?.name}</h2>
+      <h2>{user?.guest !== false ? (creating ? "Create account" : resetting ? "Reset password" : "Log in") : user?.name}</h2>
       <p>
         {user?.guest !== false
-          ? "Books stay in this browser until its data is cleared. An account keeps your shelves."
+          ? resetting
+            ? "A reset link can only be sent for an account that uses email sign-in."
+            : "Books stay in this browser until its data is cleared. An account keeps your shelves."
           : "Your shelves are saved on the account."}
       </p>
       {user && !user.guest ? (
@@ -99,6 +102,28 @@ export function LoginPage({ mode = "signin" }: { mode?: "signin" | "create" }) {
             Sign out
           </button>
         </div>
+      ) : resetting ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setMessage("");
+            void backend.resetPassword(email).then(() => {
+              setMessage("If that email has an account, a reset link is on the way.");
+            }).catch((error: unknown) => {
+              setMessage(error instanceof Error ? error.message : "Could not send a reset email.");
+            });
+          }}
+        >
+          <p>Enter the email for the account. If it is registered, a reset link will arrive there.</p>
+          <label>
+            Email
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@email.com" required autoComplete="email" />
+          </label>
+          <div className="actions">
+            <button type="submit">Send reset link</button>
+            <button type="button" onClick={() => { setResetting(false); setMessage(""); }}>Back to sign in</button>
+          </div>
+        </form>
       ) : (
         <form onSubmit={(event) => void submit(event)}>
           {creating ? (
@@ -122,6 +147,9 @@ export function LoginPage({ mode = "signin" }: { mode?: "signin" | "create" }) {
               <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" required minLength={8} autoComplete="current-password" />
             </label>
           )}
+          {!creating ? (
+            <button type="button" className="forgot" onClick={() => { setResetting(true); setMessage(""); }}>Forgot password?</button>
+          ) : null}
           <div className="actions">
             <button type="submit">{creating ? "Create account" : "Sign in"}</button>
             {creating ? <Link href="/login">Sign in</Link> : <Link href="/register">Create account</Link>}

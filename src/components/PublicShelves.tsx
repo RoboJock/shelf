@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shelfOrders, sortShelf, type ShelfOrder } from "../lib/books";
 import { bookHref } from "../lib/details";
-import { publicHref, publicShelf, publicShelves } from "../lib/public-shelves";
+import { catalogUpdated, publicHref, publicShelf, publicShelves } from "../lib/public-shelves";
 import { Chevron, Cover } from "./library";
 
 export function PublicShelves() {
@@ -21,7 +21,7 @@ function PublicIndex() {
   return (
     <>
       <h1>Public Shelves</h1>
-      <p className="lede">Shelves anyone can open.</p>
+      <p className="lede">Shelves anyone can open. Catalogue checked {catalogUpdated}.</p>
       <ul className="shelf-index">
         {publicShelves.map((shelf) => (
           <li key={shelf.id}>

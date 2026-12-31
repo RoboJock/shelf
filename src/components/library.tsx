@@ -6,7 +6,8 @@ import { coverUrl, resultOrders, sortResults, type BookDetails, type LibraryHit,
 import type { BookShelf } from "../lib/backend";
 import { enrichBooks } from "../lib/google-books";
 import { useShelf } from "./AppShell";
-import { bookHref } from "../lib/details";
+import { bookHref, loadSeriesBooks, seriesPlace, seriesWikipedia, type RelatedBook } from "../lib/details";
+import { loadEditions, versionFacts, type BookVersion } from "../lib/editions";
 import { PlaceBook } from "./PlaceBook";
 
 export function Cover({ book }: { book: { title: string; coverId: number | null; image?: string | null } }) {
@@ -28,6 +29,137 @@ export function BookFacts({ book }: { book: BookDetails }) {
     <>
       {book.description ? <p className="blurb">{book.description}</p> : null}
       {meta.length > 0 ? <p className="meta">{meta.join(" · ")}</p> : null}
+    </>
+  );
+}
+
+export function SeriesPeek({ name, seriesKey, position }: { name: string; seriesKey: string; position?: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [books, setBooks] = useState<RelatedBook[] | null>(null);
+  const [wiki, setWiki] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setStatus("");
+    void Promise.all([
+      loadSeriesBooks(seriesKey, controller.signal),
+      seriesWikipedia(name, controller.signal),
+    ]).then(([next, link]) => {
+      if (controller.signal.aborted) return;
+      setBooks(next);
+      setWiki(link);
+      if (next.length === 0 && !link) setStatus("The books in this series could not be loaded.");
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (error instanceof Error && error.name === "AbortError") return;
+      setStatus("The books in this series could not be loaded.");
+    });
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      controller.abort();
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, name, seriesKey]);
+
+  return (
+    <>
+      <p className="series-line">{seriesPlace(name, position ?? null)}</p>
+      <button type="button" className="quiet series-open" onClick={() => setOpen(true)}>Series</button>
+      {open ? (
+        <div className="picker-back" onClick={() => setOpen(false)}>
+          <div className="picker series-pop" role="dialog" aria-label={`${name} series`} onClick={(event) => event.stopPropagation()}>
+            <h2>{name}</h2>
+            {wiki ? <p><a href={wiki} target="_blank" rel="noopener noreferrer">Wikipedia</a></p> : null}
+            {books === null && !status ? <p className="status">Loading the series…</p> : null}
+            {status ? <p className="status">{status}</p> : null}
+            {books && books.length > 0 ? (
+              <ol className="series-list">
+                {books.map((book) => (
+                  <li key={book.id}>
+                    <Link href={bookHref(book.id, book.coverId)} onClick={() => setOpen(false)}>
+                      {book.position && /^\d+$/.test(book.position) ? `${book.position}. ` : ""}{book.title}
+                    </Link>
+                    <span>{book.author}{book.year ? ` · ${book.year}` : ""}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            <button type="button" className="quiet" onClick={() => setOpen(false)}>Close</button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function VersionsPeek({
+  workId,
+  title,
+  coverEditionKey,
+  coverId,
+}: {
+  workId: string;
+  title: string;
+  coverEditionKey?: string | null;
+  coverId?: number | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [versions, setVersions] = useState<BookVersion[] | null>(null);
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setStatus("");
+    void loadEditions(workId, { coverEditionKey, coverId, title }, controller.signal).then((next) => {
+      if (controller.signal.aborted) return;
+      setVersions(next);
+      if (next.length === 0) setStatus("The other versions of this book could not be loaded.");
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (error instanceof Error && error.name === "AbortError") return;
+      setStatus("The other versions of this book could not be loaded.");
+    });
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      controller.abort();
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, workId, coverEditionKey, coverId, title]);
+
+  return (
+    <>
+      <button type="button" className="quiet series-open" onClick={() => setOpen(true)}>Versions</button>
+      {open ? (
+        <div className="picker-back" onClick={() => setOpen(false)}>
+          <div className="picker versions-pop" role="dialog" aria-label={`${title} versions`} onClick={(event) => event.stopPropagation()}>
+            <h2>Versions</h2>
+            <p>{title}</p>
+            {versions === null && !status ? <p className="status">Loading versions…</p> : null}
+            {status ? <p className="status">{status}</p> : null}
+            {versions && versions.length > 0 ? (
+              <div className="version-grid">
+                {versions.map((version) => (
+                  <Link key={version.id} href={bookHref(workId, version.coverId)} className="version-card" onClick={() => setOpen(false)}>
+                    <Cover book={{ title: version.title, coverId: version.coverId }} />
+                    <strong>{version.title}</strong>
+                    <span>{versionFacts(version) || "Published version"}</span>
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+            <button type="button" className="quiet" onClick={() => setOpen(false)}>Close</button>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -116,7 +248,8 @@ export function HitSection({
               <Link href={bookHref(hit.id, hit.coverId)} className="book-link" aria-label={hit.title}><Cover book={hit} /></Link>
               <h3><Link href={bookHref(hit.id, hit.coverId)}>{hit.title}</Link></h3>
               <p>{hit.author}{hit.year ? ` · ${hit.year}` : ""}</p>
-              <BookFacts book={hit} />
+              {hit.seriesName && hit.seriesKey ? <SeriesPeek name={hit.seriesName} seriesKey={hit.seriesKey} position={hit.seriesPosition} /> : null}
+              {(hit.editionCount ?? 0) > 1 ? <VersionsPeek workId={hit.id} title={hit.title} coverEditionKey={hit.coverEditionKey} coverId={hit.coverId} /> : null}
               <button type="button" onClick={() => setPicking(hit)}>Save</button>
             </article>
           ))}

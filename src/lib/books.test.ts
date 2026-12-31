@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bookDocId, coverUrl, readBook, readSearch, sortResults, sortShelf, type LibraryHit, type ShelfBook } from "./books";
+import { bookDocId, coverUrl, readBook, readSearch, shortBlurb, sortResults, sortShelf, yearLabel, type LibraryHit, type ShelfBook } from "./books";
 
 test("search results keep works with a title and skip duplicates", () => {
   const hits = readSearch({
@@ -47,6 +47,41 @@ test("search results sort by title, author, and year", () => {
   assert.deepEqual(sortResults(hits, "author-desc").map((hit) => hit.author), ["Toni Morrison", "Susanna Clarke", "Madeline Miller"]);
   assert.deepEqual(sortResults(hits, "year").map((hit) => hit.title), ["Piranesi", "Circe", "Beloved"]);
   assert.deepEqual(sortResults(hits, "year-desc").map((hit) => hit.title), ["Circe", "Piranesi", "Beloved"]);
+});
+
+test("search blurbs stay short and skip marketing copy", () => {
+  assert.equal(
+    shortBlurb({ firstSentence: "In the week before their departure to Arrakis, when all the final scurrying about had reached a nearly unbearable frenzy, an old crone came to visit." }),
+    "In the week before their departure to Arrakis, when all the final scurrying about had reached a nearly unbearable frenzy, an old crone came…",
+  );
+  assert.equal(shortBlurb({ description: "Book Three in the Magnificent Dune Chronicles—the Bestselling Science Fiction Adventure of All Time" }), null);
+  assert.equal(shortBlurb({ description: "Science fiction roman." }), null);
+  assert.equal(yearLabel({ year: 1965, editionYear: 2006 }), "1965 · 2006 edition");
+  assert.equal(yearLabel({ year: 1965, editionYear: 1965 }), "1965");
+});
+
+test("search results keep series, popularity, and the opening sentence", () => {
+  const hits = readSearch({
+    docs: [{
+      key: "/works/OL893414W",
+      title: "Dune",
+      author_name: ["Frank Herbert"],
+      cover_i: 11481354,
+      first_publish_year: 1965,
+      first_sentence: ["In the week before their departure to Arrakis."],
+      series_name: ["Dune"],
+      series_key: ["OL331367L"],
+      series_position: ["1"],
+      cover_edition_key: "OL32848840M",
+      readinglog_count: 5049,
+      edition_count: 156,
+    }],
+  });
+  assert.equal(hits[0]?.seriesName, "Dune");
+  assert.equal(hits[0]?.seriesKey, "/series/OL331367L");
+  assert.equal(hits[0]?.seriesPosition, "1");
+  assert.equal(hits[0]?.popularity, 5049);
+  assert.equal(hits[0]?.firstSentence, "In the week before their departure to Arrakis.");
 });
 
 test("saved book documents need a work key and a title", () => {

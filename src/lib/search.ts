@@ -1,4 +1,5 @@
-import { readSearch, type LibraryHit } from "./books";
+import { SEARCH_FIELDS, fillEditionYears, readSearch, withShortBlurb, type LibraryHit } from "./books";
+
 
 const VOWELS = "aeiouy";
 const VOWEL_PAIRS = ["ae", "ea", "ei", "ie", "iy", "yi", "ao", "oa", "ou", "uo", "ay", "ya", "ey", "ye"];
@@ -105,6 +106,8 @@ export function rankHits(query: string, hits: LibraryHit[]): LibraryHit[] {
     if (Math.abs(score) > 0.02) return score;
     const title = titleCloseness(b) - titleCloseness(a);
     if (Math.abs(title) > 0.02) return title;
+    const popular = (b.popularity ?? 0) - (a.popularity ?? 0);
+    if (popular !== 0) return popular;
     return a.title.length - b.title.length;
   });
 }
@@ -122,10 +125,14 @@ async function libraryHits(query: string, limit: number, signal: AbortSignal | u
   const response = await fetchImpl(`https://openlibrary.org/search.json?${new URLSearchParams({
     q: query,
     limit: String(limit),
-    fields: "key,title,author_name,cover_i,first_publish_year",
+    fields: SEARCH_FIELDS,
   })}`, { signal });
   if (!response.ok) throw new Error("Open Library did not answer. Try the search again.");
   return readSearch(await response.json(), limit);
+}
+
+export async function prepareSearchHits(hits: LibraryHit[], signal?: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<LibraryHit[]> {
+  return fillEditionYears(hits, signal, fetchImpl);
 }
 
 export async function findBooks(
@@ -137,10 +144,11 @@ export async function findBooks(
 ): Promise<{ hits: LibraryHit[]; close: boolean }> {
   const typed = query.trim();
   if (!typed) return { hits: [], close: false };
-  const direct = await libraryHits(typed, limit, signal, fetchImpl);
+  const pool = Math.max(limit * 2, 24);
+  const direct = await libraryHits(typed, pool, signal, fetchImpl);
   const rankedDirect = rankHits(typed, direct).slice(0, limit);
   const spelled = rankedDirect.length > 0 && !keepsTypedWords(typed, direct);
-  const preliminary = { hits: rankedDirect, close: spelled };
+  const preliminary = { hits: rankedDirect.map(withShortBlurb), close: spelled };
   notify?.(preliminary);
   const phrases = nearQueries(typed);
   if (phrases.length === 0 || (rankedDirect.length > 0 && !spelled)) return preliminary;
@@ -158,7 +166,7 @@ export async function findBooks(
     seen.add(hit.id);
     return matchScore(typed, hit) >= 0.55;
   });
-  const hits = rankHits(typed, merged.length > 0 ? merged : direct).slice(0, limit);
+  const hits = rankHits(typed, merged.length > 0 ? merged : direct).slice(0, limit).map(withShortBlurb);
   const result = { hits, close: hits.length > 0 && !keepsTypedWords(typed, direct) };
   notify?.(result);
   return result;

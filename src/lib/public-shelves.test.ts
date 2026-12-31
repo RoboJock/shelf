@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { sortShelf } from "./books";
-import { publicHref, publicShelf, publicShelves } from "./public-shelves";
+import { catalogUpdated, publicHref, publicShelf, publicShelves } from "./public-shelves";
 
 const expectedNames = [
   "Top rated",
@@ -54,4 +54,5 @@ test("public shelves list real works under the expected names", () => {
   ]);
   assert.equal(publicShelf("missing"), null);
   assert.equal(publicHref("nyt-2025"), "/public?id=nyt-2025");
+  assert.match(catalogUpdated, /^\d{4}-\d{2}-\d{2}$/);
 });

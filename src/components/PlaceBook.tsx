@@ -8,7 +8,7 @@ export function PlaceBook({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => done.current(), reduce ? 0 : 2400);
+    const timer = window.setTimeout(() => done.current(), reduce ? 0 : 2000);
     return () => window.clearTimeout(timer);
   }, []);
 

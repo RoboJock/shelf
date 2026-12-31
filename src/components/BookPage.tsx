@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BookFacts, Cover, ShelfPicker } from "./library";
+import { BookFacts, Cover, SeriesPeek, ShelfPicker, VersionsPeek } from "./library";
 import { bookHref, loadBookPage, seriesPlace, summaryPreview, type BookLink, type BookPageInfo, type RelatedBook } from "../lib/details";
+import { yearLabel } from "../lib/books";
 
 export function BookPage() {
   const params = useSearchParams();
@@ -49,10 +50,13 @@ export function BookPage() {
       <Cover book={book} />
       <div>
         <h1>{book.title}</h1>
-        {book.author ? <p className="byline">{book.author}{book.year ? ` · ${book.year}` : ""}</p> : null}
+        {book.author ? <p className="byline">{book.author}{yearLabel(book) ? ` · ${yearLabel(book)}` : ""}</p> : null}
         <button type="button" className="save-book" onClick={() => setSaving(true)}>Add to a shelf</button>
         {saving ? <ShelfPicker hit={book} onClose={() => setSaving(false)} /> : null}
-        {page.series ? <p className="series-place">{seriesPlace(page.series.name, page.series.position)}</p> : settled ? <p className="series-place">This book is not part of a series.</p> : null}
+        {page.series?.key ? (
+          <SeriesPeek name={page.series.name} seriesKey={page.series.key} position={page.series.position} />
+        ) : page.series ? <p className="series-place">{seriesPlace(page.series.name, page.series.position)}</p> : settled ? <p className="series-place">This book is not part of a series.</p> : null}
+        {page.editionCount > 1 ? <VersionsPeek workId={book.id} title={book.title} coverId={book.coverId} /> : null}
         {page.series?.summary ? <p className="summary">{page.series.summary}</p> : null}
         {page.series ? <LinkList links={page.series.links} /> : null}
         {page.summary ? <BookSummary key={book.id} text={page.summary} /> : null}

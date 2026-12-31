@@ -22,6 +22,14 @@ test("close titles rank ahead of unrelated books", () => {
   assert.equal(keepsTypedWords("piranesi", [hits[1]]), true);
 });
 
+test("when titles match equally, the more popular book comes first", () => {
+  const hits: LibraryHit[] = [
+    { id: "/works/OL2W", title: "Dune", author: "Brian Herbert", year: 2001, coverId: null, popularity: 40 },
+    { id: "/works/OL1W", title: "Dune", author: "Frank Herbert", year: 1965, coverId: null, popularity: 5049 },
+  ];
+  assert.equal(rankHits("dune", hits)[0]?.author, "Frank Herbert");
+});
+
 test("a matching title does not wait on a second spelling search", async () => {
   let calls = 0;
   const fetchImpl: typeof fetch = async () => {
